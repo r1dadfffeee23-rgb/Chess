@@ -468,6 +468,10 @@ const html = String.raw`<!doctype html>
     button.primary { background: #c79b45; border-color: #e7c77b; color: #17130c; }
     button.primary:hover { background: #e7c77b; }
     #side { top: 92px; left: 16px; width: 250px; padding: 16px; }
+    #side.hidden { display: none; }
+    #hideSide { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; padding: 0; border-radius: 8px; opacity: 0.65; font-size: 18px; }
+    #showSide { position: fixed; z-index: 11; top: 92px; left: 16px; display: none; width: 30px; height: 38px; padding: 0; border-radius: 10px; opacity: 0.6; font-size: 18px; }
+    #showSide.visible { display: block; }
     #status { font-size: 18px; font-weight: 750; margin-bottom: 6px; }
     #meta { color: #b8c0cf; font-size: 13px; line-height: 1.5; }
     .captured { min-height: 28px; margin-top: 12px; font-size: 23px; letter-spacing: 2px; color: #e7c77b; }
@@ -503,6 +507,7 @@ const html = String.raw`<!doctype html>
       input { width: 100px; }
       button { padding: 8px 10px; }
       #side { top: auto; bottom: 72px; left: 12px; right: 12px; width: auto; padding: 12px; }
+      #showSide { top: 80px; left: 12px; }
       #settingsButton { right: 12px; bottom: 12px; }
       #settingsPanel { right: 12px; bottom: 60px; }
       #side .hint { display: none; }
@@ -520,12 +525,14 @@ const html = String.raw`<!doctype html>
     <div id="brand">Шахи <span>3D</span></div>
   </div>
   <div id="side" class="panel">
+    <button id="hideSide" aria-label="Приховати панель">‹</button>
     <div id="status"></div>
     <div id="meta">Локальна гра: білі й чорні ходять по черзі.</div>
     <div id="capturesWhite" class="captured"></div>
     <div id="capturesBlack" class="captured"></div>
     <div class="hint">Два гравці на одному пристрої. Перетягуйте для огляду, колесо — масштаб. Клікніть фігуру поточного кольору, щоб побачити дозволені ходи.</div>
   </div>
+  <button id="showSide" aria-label="Показати панель">›</button>
   <button id="settingsButton" aria-label="Налаштування">⚙</button>
   <div id="settingsPanel" class="panel">
     <div class="settings-header"><strong>Налаштування</strong><button id="closeSettings" aria-label="Закрити">×</button></div>
@@ -1111,6 +1118,14 @@ const html = String.raw`<!doctype html>
       flipped = !flipped;
       camera.position.set(0, 9.5, flipped ? -10.5 : 10.5);
       controls.update();
+    });
+    document.getElementById('hideSide').addEventListener('click', () => {
+      document.getElementById('side').classList.add('hidden');
+      document.getElementById('showSide').classList.add('visible');
+    });
+    document.getElementById('showSide').addEventListener('click', () => {
+      document.getElementById('side').classList.remove('hidden');
+      document.getElementById('showSide').classList.remove('visible');
     });
     document.getElementById('undo').addEventListener('click', undoLastMove);
     document.getElementById('settingsButton').addEventListener('click', () => {
