@@ -1127,6 +1127,9 @@ const html = String.raw`<!doctype html>
 </html>`;
 
 export default {
+  handleSocket,
+  html,
+  rooms,
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === '/ws' && request.headers.get('Upgrade') === 'websocket') {
