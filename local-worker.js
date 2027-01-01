@@ -481,12 +481,30 @@ const html = String.raw`<!doctype html>
     #promotion .choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
     #promotion button { font-size: 30px; padding: 12px 4px; }
     #loading { position: fixed; z-index: 40; inset: 0; display: grid; place-items: center; background: #10141d; color: #e7c77b; font-size: 18px; }
+    #settingsButton { position: fixed; z-index: 12; right: 16px; bottom: 16px; width: 38px; height: 38px; padding: 0; border-radius: 50%; opacity: 0.6; font-size: 18px; }
+    #settingsButton:hover { opacity: 1; }
+    #settingsPanel { display: none; right: 16px; bottom: 64px; width: min(300px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; padding: 14px; }
+    #settingsPanel.show { display: block; }
+    .settings-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .settings-header button { padding: 4px 8px; }
+    .settings-title { margin: 12px 0 6px; color: #e7c77b; font-size: 13px; font-weight: 750; }
+    .settings-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    .settings-row button { padding: 7px 9px; font-size: 12px; }
+    .settings-row button.active { border-color: #e7c77b; color: #e7c77b; }
+    .history-list { max-height: 150px; margin-top: 8px; overflow-y: auto; font-size: 12px; }
+    .history-row { display: grid; grid-template-columns: 24px 1fr 1fr; gap: 4px; padding: 3px 0; }
+    .history-empty, .game-empty { color: #9fa9ba; }
+    .game-list { margin-top: 8px; }
+    .game-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 12px; }
+    .game-item button { padding: 5px 7px; font-size: 11px; }
     @media (max-width: 700px) {
       #top { gap: 8px; padding: 10px; }
       #brand { width: 100%; font-size: 18px; }
       input { width: 100px; }
       button { padding: 8px 10px; }
-      #side { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; padding: 12px; }
+      #side { top: auto; bottom: 72px; left: 12px; right: 12px; width: auto; padding: 12px; }
+      #settingsButton { right: 12px; bottom: 12px; }
+      #settingsPanel { right: 12px; bottom: 60px; }
       #side .hint { display: none; }
       .captured { margin-top: 6px; }
     }
@@ -500,8 +518,6 @@ const html = String.raw`<!doctype html>
   <div id="loading">Завантаження 3D-сцени…</div>
   <div id="top" class="panel">
     <div id="brand">Шахи <span>3D</span></div>
-    <button id="restart">Нова гра</button>
-    <button id="flip">Перевернути</button>
   </div>
   <div id="side" class="panel">
     <div id="status">Підготовка дошки</div>
@@ -509,6 +525,22 @@ const html = String.raw`<!doctype html>
     <div id="capturesWhite" class="captured"></div>
     <div id="capturesBlack" class="captured"></div>
     <div class="hint">Два гравці на одному пристрої. Перетягуйте для огляду, колесо — масштаб. Клікніть фігуру поточного кольору, щоб побачити дозволені ходи.</div>
+  </div>
+  <button id="settingsButton" aria-label="Налаштування">⚙</button>
+  <div id="settingsPanel" class="panel">
+    <div class="settings-header"><strong>Налаштування</strong><button id="closeSettings" aria-label="Закрити">×</button></div>
+    <div class="settings-title">Дошка</div>
+    <div class="settings-row">
+      <button id="flip">Розвернути</button>
+      <button data-style="classic">Класичний</button>
+      <button data-style="dark">Темний</button>
+    </div>
+    <div class="settings-title">Ходи</div>
+    <div class="settings-row"><button id="undo">Повернути хід</button></div>
+    <div id="moveHistory" class="history-list"></div>
+    <div class="settings-title">Ігри</div>
+    <div class="settings-row"><button id="restart">Нова гра</button></div>
+    <div id="gameHistory" class="game-list"></div>
   </div>
   <div id="toast"></div>
   <div id="promotion">
@@ -617,6 +649,7 @@ const html = String.raw`<!doctype html>
         square.receiveShadow = true;
         square.castShadow = true;
         square.userData.square = name;
+        square.userData.light = (row + col) % 2 === 0;
         boardGroup.add(square);
         boardMeshes.push(square);
       }
@@ -634,6 +667,30 @@ const html = String.raw`<!doctype html>
 
     const ivory = new THREE.MeshStandardMaterial({ color: 0xf1e3c8, roughness: 0.3, metalness: 0.04 });
     const ebony = new THREE.MeshStandardMaterial({ color: 0x241b18, roughness: 0.34, metalness: 0.08 });
+
+    let currentStyle = 'classic';
+    const stylePresets = {
+      classic: { background: 0x10141d, table: 0x171a22, frame: 0x2b1a12, innerFrame: 0x120c09, light: 0xffffff, dark: 0xffffff, ivory: 0xf1e3c8, ebony: 0x241b18, textured: true },
+      dark: { background: 0x090c12, table: 0x11151c, frame: 0x11151c, innerFrame: 0x080a0f, light: 0x9aa3b2, dark: 0x3c4654, ivory: 0xe6edf5, ebony: 0x15181f, textured: false },
+    };
+    const applyStyle = (name) => {
+      const style = stylePresets[name] || stylePresets.classic;
+      currentStyle = name in stylePresets ? name : 'classic';
+      scene.background.setHex(style.background);
+      scene.fog.color.setHex(style.background);
+      table.material.color.setHex(style.table);
+      frameMaterial.color.setHex(style.frame);
+      innerFrame.material.color.setHex(style.innerFrame);
+      ivory.color.setHex(style.ivory);
+      ebony.color.setHex(style.ebony);
+      for (const square of boardMeshes) {
+        const material = square.material;
+        material.map = style.textured ? (square.userData.light ? lightWood : darkWood) : null;
+        material.color.setHex(square.userData.light ? style.light : style.dark);
+        material.needsUpdate = true;
+      }
+      document.querySelectorAll('[data-style]').forEach((button) => button.classList.toggle('active', button.dataset.style === currentStyle));
+    };
     const mesh = (geometry, material, x = 0, y = 0, z = 0) => {
       const object = new THREE.Mesh(geometry, material);
       object.position.set(x, y, z);
@@ -710,6 +767,7 @@ const html = String.raw`<!doctype html>
     let selectedSquare = null;
     let legalTargets = [];
     let history = [];
+    let savedGames = [];
     let flipped = false;
     let pendingPromotion = null;
     let toastTimer = null;
@@ -784,6 +842,109 @@ const html = String.raw`<!doctype html>
       return object;
     };
     const unicode = { w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' }, b: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' } };
+    const formatMove = (move) => {
+      if (!move) return '';
+      const piece = move.piece && unicode[move.color] ? unicode[move.color][move.piece] : '';
+      const capture = move.captured ? '×' : '–';
+      const promotion = move.promotion ? '=' + move.promotion.toUpperCase() : '';
+      return piece + move.from + capture + move.to + promotion;
+    };
+    const renderHistory = () => {
+      const container = document.getElementById('moveHistory');
+      container.textContent = '';
+      if (!history.length) {
+        const empty = document.createElement('div');
+        empty.className = 'history-empty';
+        empty.textContent = 'Ще немає ходів';
+        container.appendChild(empty);
+        return;
+      }
+      for (let index = 0; index < history.length; index += 2) {
+        const row = document.createElement('div');
+        row.className = 'history-row';
+        const number = document.createElement('span');
+        number.textContent = (index / 2 + 1) + '.';
+        const white = document.createElement('span');
+        white.textContent = formatMove(history[index]);
+        const black = document.createElement('span');
+        black.textContent = history[index + 1] ? formatMove(history[index + 1]) : '';
+        row.append(number, white, black);
+        container.appendChild(row);
+      }
+      container.scrollTop = container.scrollHeight;
+    };
+    const saveGames = () => {
+      try {
+        localStorage.setItem('chess-local-games', JSON.stringify(savedGames));
+      } catch (error) {}
+    };
+    const loadGames = () => {
+      try {
+        savedGames = JSON.parse(localStorage.getItem('chess-local-games') || '[]');
+      } catch (error) {
+        savedGames = [];
+      }
+      if (!Array.isArray(savedGames)) savedGames = [];
+    };
+    const gameResult = () => {
+      if (!currentState) return 'Незавершена';
+      const status = currentState.status;
+      if (status.type === 'checkmate') return 'Мат: ' + (status.winner === 'w' ? 'білі' : 'чорні');
+      if (status.type === 'stalemate' || status.type === 'draw') return 'Нічия';
+      return 'Незавершена';
+    };
+    const renderGames = () => {
+      const container = document.getElementById('gameHistory');
+      container.textContent = '';
+      if (!savedGames.length) {
+        const empty = document.createElement('div');
+        empty.className = 'game-empty';
+        empty.textContent = 'Ще немає збережених ігор';
+        container.appendChild(empty);
+        return;
+      }
+      for (const game of savedGames) {
+        const item = document.createElement('div');
+        item.className = 'game-item';
+        const info = document.createElement('span');
+        info.textContent = game.date + ' • ' + game.result;
+        const open = document.createElement('button');
+        open.textContent = 'Відкрити';
+        open.addEventListener('click', () => {
+          history = Array.isArray(game.moves) ? game.moves.map((move) => ({ ...move })) : [];
+          currentState = null;
+          refreshState();
+        });
+        const remove = document.createElement('button');
+        remove.textContent = '×';
+        remove.setAttribute('aria-label', 'Видалити гру');
+        remove.addEventListener('click', () => {
+          savedGames = savedGames.filter((saved) => saved !== game);
+          saveGames();
+          renderGames();
+        });
+        item.append(info, open, remove);
+        container.appendChild(item);
+      }
+    };
+    const archiveCurrentGame = () => {
+      if (!history.length || !currentState) return;
+      savedGames.unshift({ date: new Date().toLocaleString('uk-UA'), result: gameResult(), moves: history.map((move) => ({ ...move })) });
+      savedGames = savedGames.slice(0, 20);
+      saveGames();
+      renderGames();
+    };
+    const startNewGame = () => {
+      archiveCurrentGame();
+      history = [];
+      currentState = null;
+      refreshState();
+    };
+    const undoLastMove = () => {
+      if (!history.length) return showToast('Немає ходів для скасування');
+      history.pop();
+      refreshState();
+    };
     const updateInterface = () => {
       if (!currentState) return;
       const status = currentState.status;
@@ -797,6 +958,7 @@ const html = String.raw`<!doctype html>
       const symbols = (items) => items.map((piece) => unicode[piece.color][piece.type]).join('');
       document.getElementById('capturesWhite').textContent = symbols(currentState.captured.w);
       document.getElementById('capturesBlack').textContent = symbols(currentState.captured.b);
+      renderHistory();
       showHighlights();
     };
     const syncState = (state) => {
@@ -945,16 +1107,20 @@ const html = String.raw`<!doctype html>
       }
     });
 
-    document.getElementById('restart').addEventListener('click', () => {
-      history = [];
-      currentState = null;
-      refreshState();
-    });
+    document.getElementById('restart').addEventListener('click', startNewGame);
     document.getElementById('flip').addEventListener('click', () => {
       flipped = !flipped;
       camera.position.set(0, 9.5, flipped ? -10.5 : 10.5);
       controls.update();
     });
+    document.getElementById('undo').addEventListener('click', undoLastMove);
+    document.getElementById('settingsButton').addEventListener('click', () => {
+      renderHistory();
+      renderGames();
+      document.getElementById('settingsPanel').classList.toggle('show');
+    });
+    document.getElementById('closeSettings').addEventListener('click', () => document.getElementById('settingsPanel').classList.remove('show'));
+    document.querySelectorAll('[data-style]').forEach((button) => button.addEventListener('click', () => applyStyle(button.dataset.style)));
     promotionElement.querySelectorAll('button').forEach((button) => {
       button.addEventListener('click', () => {
         if (pendingPromotion) sendMove(pendingPromotion.from, pendingPromotion.to, button.dataset.piece);
@@ -991,6 +1157,10 @@ const html = String.raw`<!doctype html>
       controls.update();
       renderer.render(scene, camera);
     };
+    loadGames();
+    applyStyle(currentStyle);
+    renderHistory();
+    renderGames();
     previewState();
     document.getElementById('loading').remove();
     render();
@@ -1031,7 +1201,14 @@ export default {
         const game = gameFromHistory(history);
         const result = game.playMove(body.from, body.to, body.promotion);
         if (result.error) return Response.json({ error: result.error }, { status: 400 });
-        history.push({ from: body.from, to: body.to, promotion: body.promotion || null });
+        history.push({
+          from: body.from,
+          to: body.to,
+          promotion: body.promotion || null,
+          color: game.lastMove.color,
+          piece: game.lastMove.piece,
+          captured: game.lastMove.captured,
+        });
         return Response.json({ state: localState(game), history });
       } catch (error) {
         return apiError(error);
