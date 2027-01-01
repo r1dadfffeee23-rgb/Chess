@@ -520,7 +520,7 @@ const html = String.raw`<!doctype html>
     <div id="brand">Шахи <span>3D</span></div>
   </div>
   <div id="side" class="panel">
-    <div id="status">Підготовка дошки</div>
+    <div id="status"></div>
     <div id="meta">Локальна гра: білі й чорні ходять по черзі.</div>
     <div id="capturesWhite" class="captured"></div>
     <div id="capturesBlack" class="captured"></div>
@@ -1012,7 +1012,6 @@ const html = String.raw`<!doctype html>
         piecesList.push({ id: 'preview-w-' + col + '-back', type: back[col], color: 'w', square: files[col] + '1' });
       }
       syncState({ gameId: 'preview', pieces: piecesList, turn: 'w', fullmove: 1, captured: { w: [], b: [] }, lastMove: null, status: { type: 'playing', check: false } });
-      statusElement.textContent = '3D-дошка готова';
       metaElement.textContent = 'Локальна гра: білі й чорні ходять по черзі.';
     };
 
